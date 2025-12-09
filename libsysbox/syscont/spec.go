@@ -52,6 +52,7 @@ const (
 
 var (
 	SysboxFsDir string = "/var/lib/sysboxfs"
+	LxcfsDir    string = "/var/lib/lxcfs"
 )
 
 // System container "must-have" mounts
@@ -193,6 +194,16 @@ var SysboxfsMounts = []specs.Mount{
 		Type:        "bind",
 		Options:     []string{"rbind", "rprivate"},
 	},
+}
+
+var lxcfsMountPaths = []string{
+	"proc/cpuinfo",
+	"proc/diskstats",
+	"proc/loadavg",
+	"proc/meminfo",
+	"proc/slabinfo",
+	"proc/stat",
+	"sys/devices/system/cpu",
 }
 
 // sys container systemd mount requirements
@@ -501,6 +512,48 @@ func getSysboxEffCaps() ([]string, error) {
 	return strings.Split(allCapsStr, ","), nil
 }
 
+func isLxcfsAvailable() bool {
+	file, err := os.Open("/proc/mounts")
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		line := scanner.Text()
+		// Expected format: lxcfs /var/lib/lxcfs fuse.lxcfs ...
+		fields := strings.Fields(line)
+		if len(fields) >= 3 {
+			mountPoint := fields[1]
+			fsType := fields[2]
+			if mountPoint == LxcfsDir && fsType == "fuse.lxcfs" {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+// cfgLxcfsMounts adds lxcfs mounts to the spec if lxcfs is available
+func cfgLxcfsMounts(spec *specs.Spec) {
+	for _, relPath := range lxcfsMountPaths {
+		mount := specs.Mount{
+			Destination: filepath.Join("/", relPath),
+			Source:      filepath.Join(LxcfsDir, relPath),
+			Type:        "bind",
+			Options:     []string{"rw", "rbind", "rprivate"},
+		}
+		if utils.MountSliceContains(spec.Mounts, mount, func(m1, m2 specs.Mount) bool {
+			return m1.Destination == m2.Destination
+		}) {
+			continue
+		}
+		spec.Mounts = append(spec.Mounts, mount)
+	}
+}
+
 // cfgMaskedPaths adds or removes from the container's config any masked paths required by Sysbox.
 func cfgMaskedPaths(spec *specs.Spec) {
 	if systemdInit(spec.Process) {
@@ -533,6 +586,10 @@ func cfgMounts(spec *specs.Spec, sysbox *sysbox.Sysbox) error {
 
 	if sysFs.Enabled() {
 		cfgSysboxfsMounts(spec, sysFs)
+	}
+
+	if isLxcfsAvailable() {
+		cfgLxcfsMounts(spec)
 	}
 
 	if sysMgr.Enabled() {
