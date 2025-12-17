@@ -382,6 +382,7 @@ var syscallTrapList = []string{
 	"mount",
 	"umount2",
 	"openat2",
+	"sched_getaffinity",
 }
 
 // AddSyscallTraps modifies the given libcontainer config to add seccomp-notification

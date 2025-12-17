@@ -34,6 +34,7 @@ type FsRegInfo struct {
 	Uid           int
 	Gid           int
 	IdSize        int
+	CpuLimit      int // Number of CPUs available to the container (0 = no limit)
 	ProcRoPaths   []string
 	ProcMaskPaths []string
 }
@@ -116,6 +117,7 @@ func (fs *Fs) Register(info *FsRegInfo) error {
 		UidSize:       int32(info.IdSize),
 		GidFirst:      int32(info.Gid),
 		GidSize:       int32(info.IdSize),
+		CpuLimit:      int32(info.CpuLimit),
 		ProcRoPaths:   info.ProcRoPaths,
 		ProcMaskPaths: info.ProcMaskPaths,
 	}

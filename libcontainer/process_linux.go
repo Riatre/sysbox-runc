@@ -649,12 +649,21 @@ func (p *initProcess) registerWithSysboxfs(childPid int) error {
 		}
 	}
 
+	cpuLimit := 0
+	if c.config.Cgroups != nil && c.config.Cgroups.Resources != nil {
+		res := c.config.Cgroups.Resources
+		if res.CpuQuota > 0 && res.CpuPeriod > 0 {
+			cpuLimit = int((res.CpuQuota + int64(res.CpuPeriod) - 1) / int64(res.CpuPeriod))
+		}
+	}
+
 	info := &sysbox.FsRegInfo{
 		Hostname:      c.config.Hostname,
 		Pid:           childPid,
 		Uid:           c.config.UidMappings[0].HostID,
 		Gid:           c.config.GidMappings[0].HostID,
 		IdSize:        c.config.UidMappings[0].Size,
+		CpuLimit:      cpuLimit,
 		ProcRoPaths:   procRoPaths,
 		ProcMaskPaths: procMaskPaths,
 	}
