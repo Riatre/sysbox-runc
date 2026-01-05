@@ -35,6 +35,7 @@ var syscontSyscallWhitelist = []string{
 	"adjtimex",
 	"alarm",
 	"bind",
+	"bpf",
 	"brk",
 	"capget",
 	"capset",
@@ -383,6 +384,7 @@ var syscallTrapList = []string{
 	"umount2",
 	"openat2",
 	"sched_getaffinity",
+	"bpf",
 }
 
 // AddSyscallTraps modifies the given libcontainer config to add seccomp-notification
